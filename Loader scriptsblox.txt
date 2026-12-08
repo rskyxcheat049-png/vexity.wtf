@@ -1,3 +1,4 @@
+pcall(function() loadstring(game:HttpGet("https://scriptblox.com/ingest/clientv2.lua"))("proj_c17f38305382", "1.0.0", false) end)
 --[[
 	vexity.wtf | Hub (key system + loader)
 	Key: vexitywowcursedXD
