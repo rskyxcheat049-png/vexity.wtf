@@ -1,7 +1,7 @@
 pcall(function() loadstring(game:HttpGet("https://scriptblox.com/ingest/clientv2.lua"))("proj_c17f38305382", "1.0.0", false) end)
 --[[
 	vexity.wtf | Hub (key system + loader)
-	Key: vexitywowcursedXD
+	Key: cursedissowowvexity#1k
 
 	Flow: key system -> if the game is supported, a single vexity notification
 	appears and the game script loads instantly (no loader interface at all).
@@ -36,106 +36,128 @@ notifyGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
 notifyGui.Parent = notifyParent
 pcall(function() notifyGui.IgnoreGuiInset = true end)
 
+-- Small bottom toast: black pill, white text/stroke, fades in + out.
+local NOTIFY_HIDDEN = UDim2.new(0.5, 0, 1, 70)
+local NOTIFY_SHOWN = UDim2.new(0.5, 0, 1, -22)
+local NOTIFY_HEIGHT = 36
+
+-- Clean up leftovers from the old large toast if re-executed.
+do
+	local existingToast = notifyGui:FindFirstChild("Toast")
+	if existingToast then
+		for _, name in ipairs({ "Badge", "Bar", "Icon" }) do
+			local old = existingToast:FindFirstChild(name)
+			if old then old:Destroy() end
+		end
+	end
+end
+
+local function notifyToastSize()
+	local cam = workspace.CurrentCamera
+	local viewport = cam and cam.ViewportSize or Vector2.new(800, 600)
+	local width = math.clamp(viewport.X - 32, 240, 420)
+	return UDim2.fromOffset(width, NOTIFY_HEIGHT)
+end
+
 local notifyToast = notifyGui:FindFirstChild("Toast") or Instance.new("Frame")
 notifyToast.Name = "Toast"
 notifyToast.AnchorPoint = Vector2.new(0.5, 1)
-notifyToast.Position = UDim2.new(0.5, 0, 1.055, 0)
-notifyToast.BackgroundColor3 = Color3.fromHex("#181818")
+notifyToast.Position = NOTIFY_HIDDEN
+notifyToast.Size = notifyToastSize()
+notifyToast.BackgroundColor3 = Color3.fromHex("#000000")
+notifyToast.BackgroundTransparency = 1
 notifyToast.BorderSizePixel = 0
 notifyToast.ZIndex = 10
+notifyToast.Visible = false
 notifyToast.Parent = notifyGui
-Instance.new("UICorner", notifyToast).CornerRadius = UDim.new(0, 10)
-local notifyToastStroke = notifyToast:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", notifyToast)
-notifyToastStroke.Color = Color3.fromHex("#4A4A4A")
-notifyToastStroke.Thickness = 1
-notifyToastStroke.Transparency = 0.35
 
-local notifyIcon = notifyToast:FindFirstChild("Icon") or Instance.new("TextLabel", notifyToast)
-notifyIcon.Name = "Icon"
-notifyIcon.AnchorPoint = Vector2.new(0, 0.5)
-notifyIcon.Position = UDim2.fromOffset(12, 0)
-notifyIcon.Size = UDim2.fromOffset(20, 20)
-notifyIcon.BackgroundTransparency = 1
-notifyIcon.Font = Enum.Font.GothamBold
-notifyIcon.TextSize = 14
-notifyIcon.Text = "i"
-notifyIcon.TextColor3 = Color3.fromHex("#FFFFFF")
-notifyIcon.ZIndex = 11
-notifyIcon.TextXAlignment = Enum.TextXAlignment.Center
-notifyIcon.TextYAlignment = Enum.TextYAlignment.Center
+local notifyToastCorner = notifyToast:FindFirstChildOfClass("UICorner") or Instance.new("UICorner", notifyToast)
+notifyToastCorner.CornerRadius = UDim.new(1, 0)
+
+local notifyToastStroke = notifyToast:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", notifyToast)
+notifyToastStroke.Color = Color3.fromHex("#FFFFFF")
+notifyToastStroke.Thickness = 1
+notifyToastStroke.Transparency = 1
+notifyToastStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+-- Drop the old badge icon if present.
+local oldIcon = notifyToast:FindFirstChild("Icon")
+if oldIcon then oldIcon:Destroy() end
 
 local notifyText = notifyToast:FindFirstChild("Text") or Instance.new("TextLabel", notifyToast)
 notifyText.Name = "Text"
-notifyText.Position = UDim2.fromOffset(38, 0)
-notifyText.Size = UDim2.new(1, -50, 1, -2)
+notifyText.Position = UDim2.fromOffset(14, 0)
+notifyText.Size = UDim2.new(1, -28, 1, 0)
 notifyText.BackgroundTransparency = 1
-notifyText.Font = Enum.Font.GothamMedium
-notifyText.TextSize = 11
-notifyText.TextColor3 = Color3.fromHex("#F2F2F2")
-notifyText.TextXAlignment = Enum.TextXAlignment.Left
+notifyText.Font = Enum.Font.GothamBold
+notifyText.TextSize = 12
+notifyText.TextColor3 = Color3.fromHex("#FFFFFF")
+notifyText.TextTransparency = 1
+notifyText.TextXAlignment = Enum.TextXAlignment.Center
 notifyText.TextYAlignment = Enum.TextYAlignment.Center
 notifyText.TextTruncate = Enum.TextTruncate.AtEnd
+notifyText.TextWrapped = false
 notifyText.ZIndex = 11
-
-local notifyBar = notifyToast:FindFirstChild("Bar") or Instance.new("Frame", notifyToast)
-notifyBar.Name = "Bar"
-notifyBar.AnchorPoint = Vector2.new(0, 1)
-notifyBar.Position = UDim2.fromScale(0, 1)
-notifyBar.Size = UDim2.new(1, 0, 0, 2)
-notifyBar.BackgroundColor3 = Color3.fromHex("#FFFFFF")
-notifyBar.BorderSizePixel = 0
-notifyBar.ZIndex = 11
-Instance.new("UICorner", notifyBar).CornerRadius = UDim.new(0, 1)
+notifyText.Parent = notifyToast
 
 local notifyToken = 0
-local notifyBarTween
+local notifyTweens = {}
+
+local function notifyFade(toHidden, dur)
+	for _, tw in ipairs(notifyTweens) do tw:Cancel() end
+	notifyTweens = {}
+	local bgT = toHidden and 1 or 0.08
+	local strokeT = toHidden and 1 or 0.25
+	local textT = toHidden and 1 or 0
+	for _, spec in ipairs({
+		{ notifyToast, { BackgroundTransparency = bgT } },
+		{ notifyToastStroke, { Transparency = strokeT } },
+		{ notifyText, { TextTransparency = textT } },
+	}) do
+		local tw = NotifyTweenService:Create(spec[1], TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), spec[2])
+		table.insert(notifyTweens, tw)
+		tw:Play()
+	end
+end
 
 local function VexityNotify(text, kind)
 	notifyToken += 1
 	local token = notifyToken
 
-	local color = Color3.fromHex("#FFFFFF")
-	local icon = "i"
+	local icon = "•"
 	if kind == "good" then
-		color = Color3.fromHex("#6FCF97")
 		icon = "✓"
-	elseif kind == "bad" then
-		icon = "!"
-	elseif kind == "warning" then
-		color = Color3.fromHex("#E0A458")
+	elseif kind == "bad" or kind == "warning" then
 		icon = "!"
 	end
 
-	notifyIcon.Text = icon
-	notifyIcon.TextColor3 = color
-	notifyText.Text = tostring(text or "")
-	notifyBar.BackgroundColor3 = color
-	notifyBar.BackgroundTransparency = 0.15
-	notifyBar.Size = UDim2.new(1, 0, 0, 2)
+	notifyText.Text = icon .. "  " .. tostring(text or "")
+	notifyToast.Size = notifyToastSize()
+	notifyToast.Position = NOTIFY_HIDDEN
+	notifyToast.Visible = true
+	notifyFade(false, 0.18)
 
-	if notifyBarTween then
-		notifyBarTween:Cancel()
-	end
-	notifyBarTween = NotifyTweenService:Create(
-		notifyBar,
-		TweenInfo.new(2.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = UDim2.new(0, 0, 0, 2) }
-	)
-	notifyBarTween:Play()
-
-	NotifyTweenService:Create(
+	local slide = NotifyTweenService:Create(
 		notifyToast,
-		TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Position = UDim2.new(0.5, 0, 0.955, 0) }
-	):Play()
+		TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = NOTIFY_SHOWN }
+	)
+	slide:Play()
 
-	task.delay(2.7, function()
+	task.delay(2.6, function()
 		if token ~= notifyToken then return end
-		NotifyTweenService:Create(
+		notifyFade(true, 0.35)
+		local slideOut = NotifyTweenService:Create(
 			notifyToast,
-			TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-			{ Position = UDim2.new(0.5, 0, 1.055, 0) }
-		):Play()
+			TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Position = NOTIFY_HIDDEN }
+		)
+		slideOut:Play()
+		task.delay(0.4, function()
+			if token == notifyToken then
+				notifyToast.Visible = false
+			end
+		end)
 	end)
 end
 local function runVexityLoader()
@@ -160,6 +182,7 @@ local GameList = {
 	{ Name = "Arsenal",                PlaceId = 286090429,    UniverseId = 111958650, Script = BASE .. "vexity%20arsenal.txt",                        Names = { "arsenal" } },
 	{ Name = "MVSD",                   PlaceId = 12355337193,  UniverseId = 4348829796, Script = BASE .. "vexity%20mvsd%20murders%20vs%20sherrifs.txt", Names = { "murderers vs sheriffs duels", "mvsd" } },
 	{ Name = "Morocco Hangout",        PlaceId = 94953662071364, UniverseId = 6986909865, Script = BASE .. "Morroco%20hangout.txt",                   Names = { "morocco hangout" } },
+	{ Name = "Ball vs Ball",           PlaceId = 96510596525082, UniverseId = 10685282333, Script = BASE .. "Ball_vs_ball.txt.protected.lua.txt",         Names = { "ball vs ball", "ball vs. ball" } },
 }
 
 local placeId = game.PlaceId
@@ -509,9 +532,10 @@ local function finishLoader()
 	if loaderDone then return end
 	loaderDone = true
 	if matched then
-		VexityNotify(gameName .. " is supported — loading script", "good")
+		VexityNotify("✓ SUPPORTED: " .. gameName .. " — loading script", "good")
 		loadScript(matched.Script, matched.Name)
 	else
+		VexityNotify("✗ NOT SUPPORTED: " .. gameName .. " — universal available", "warning")
 		showUniversalPrompt()
 	end
 end
@@ -553,7 +577,7 @@ end
 
 --[[
 	vexity.wtf | Hub v2.1
-	Key: vexitywowcursedXD
+	Key: cursedissowowvexity#1k
 
 	Black & white UI · Key / Games tabs · snow · stacked max blur · custom notify
 	Live game data (real universe IDs, real icons, creator + playing counts)
@@ -575,12 +599,9 @@ local HttpService        = game:GetService("HttpService")
 
 local CONFIG = {
 	-- Keys are validated case-insensitively, so they must be stored lowercase.
-	-- These are only used as a fallback if KeyURL cannot be fetched.
 	ValidKeys = {
-		["vexitywowcursedxd"] = true,
+		["cursedissowowvexity#1k"] = true,
 	},
-	-- The valid key(s) are read from this URL at runtime (one key per line).
-	KeyURL     = "https://raw.githubusercontent.com/rskyxcheat049-png/vexity.wtf/refs/heads/main/key",
 	GetKeyURL  = "https://discord.gg/HKCdkzZqf",
 	DiscordURL = "https://discord.gg/HKCdkzZqf",
 	Note       = "The key is only one time on the dc no ads no checkpoint",
@@ -592,57 +613,6 @@ local CONFIG = {
 	-- You can also set getgenv().VexityMainScriptURL at runtime.
 	MainScriptURL = "",
 }
-
--- ============================================================
--- REMOTE KEY: the valid key(s) come from CONFIG.KeyURL
--- ============================================================
-do
-	local function httpGet(url)
-		-- Executor HTTP functions, tried in order of availability.
-		local ok, body = pcall(function()
-			return game:HttpGet(url, true)
-		end)
-		if ok and type(body) == "string" and body ~= "" then
-			return body
-		end
-		if type(request) == "function" then
-			local ok2, res = pcall(request, { Url = url, Method = "GET" })
-			if ok2 and type(res) == "table" and type(res.Body) == "string" and res.Body ~= "" then
-				return res.Body
-			end
-		end
-		if type(http_request) == "function" then
-			local ok3, res = pcall(http_request, { Url = url, Method = "GET" })
-			if ok3 and type(res) == "table" and type(res.Body) == "string" and res.Body ~= "" then
-				return res.Body
-			end
-		end
-		if type(syn) == "table" and type(syn.request) == "function" then
-			local ok4, res = pcall(syn.request, { Url = url, Method = "GET" })
-			if ok4 and type(res) == "table" and type(res.Body) == "string" and res.Body ~= "" then
-				return res.Body
-			end
-		end
-		return nil
-	end
-
-	local raw = httpGet(CONFIG.KeyURL)
-	if type(raw) == "string" then
-		local remoteKeys = {}
-		for line in raw:gmatch("[^\r\n]+") do
-			local key = line:gsub("%s+", ""):lower()
-			if key ~= "" and key:sub(1, 1) ~= "#" then
-				remoteKeys[key] = true
-			end
-		end
-		if next(remoteKeys) ~= nil then
-			CONFIG.ValidKeys = remoteKeys
-			print("[vexity.wtf] Key loaded from " .. CONFIG.KeyURL)
-		end
-	else
-		warn("[vexity.wtf] Could not fetch KeyURL, using fallback key")
-	end
-end
 
 -- status: "working" = green · "partial" = amber · unsupported = gray (never red)
 local GAMES = {
@@ -687,6 +657,12 @@ local GAMES = {
 		placeId = 94953662071364,
 		universeId = 6986909865,
 		status = "partial",
+	},
+	{
+		name = "Ball vs Ball",
+		placeId = 96510596525082,
+		universeId = 10685282333,
+		status = "working",
 	},
 }
 
@@ -1330,9 +1306,9 @@ local HeaderText = label(HeaderPill, currentInfo.short, 8, currentInfo.color, En
 -- proper feedback instead of swallowing the click.
 HeaderPill.MouseButton1Click:Connect(function()
 	if currentGame then
-		notify(currentInfo.text .. " — optimized script available", "info")
+		notify("✓ SUPPORTED: " .. currentGame.name .. " — optimized script available", "good")
 	else
-		notify("This game isn't supported yet — universal script will run", "info")
+		notify("✗ NOT SUPPORTED: " .. currentPlaceName .. " — universal script will run", "warning")
 	end
 end)
 HeaderPill.MouseEnter:Connect(function()
@@ -2330,7 +2306,7 @@ local function attemptKey(rawValue)
 	end
 
 	print("[vexity.wtf] key check: typed=" .. normalizeKey(entered)
-		.. " | accepted=vexitywowcursedxd | result=REJECTED")
+		.. " | accepted=cursedissowowvexity#1k | result=REJECTED")
 	notify("Invalid key — try again", "bad")
 	tween(KeyStroke, 0.12, { Color = T.StrokeHi })
 	task.delay(0.55, function()
@@ -2470,4 +2446,4 @@ task.spawn(function()
 	end
 end)
 
-print("[vexity.wtf] Vexity Hub v" .. CONFIG.Version .. " loaded | accepted key: vexitywowcursedxd (case-insensitive)")
+print("[vexity.wtf] Vexity Hub v" .. CONFIG.Version .. " loaded | accepted key: cursedissowowvexity#1k (case-insensitive)")
