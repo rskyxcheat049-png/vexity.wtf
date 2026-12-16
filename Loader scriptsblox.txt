@@ -183,6 +183,8 @@ local GameList = {
 	{ Name = "MVSD",                   PlaceId = 12355337193,  UniverseId = 4348829796, Script = BASE .. "vexity%20mvsd%20murders%20vs%20sherrifs.txt", Names = { "murderers vs sheriffs duels", "mvsd" } },
 	{ Name = "Morocco Hangout",        PlaceId = 94953662071364, UniverseId = 6986909865, Script = BASE .. "Morroco%20hangout.txt",                   Names = { "morocco hangout" } },
 	{ Name = "Ball vs Ball",           PlaceId = 96510596525082, UniverseId = 10685282333, Script = BASE .. "Ball_vs_ball.txt.protected.lua.txt",         Names = { "ball vs ball", "ball vs. ball" } },
+	{ Name = "Find The Anomaly",       PlaceId = 104950695908342, UniverseId = 10774254581, Script = "https://raw.githubusercontent.com/rskyxcheat049-png/vexity.wtf/refs/heads/main/Find_the_anomaly.txt.protected.lua.txt", Names = { "find the anomaly" } },
+	{ Name = "Find The Anomaly",       PlaceId = 100215606043861, UniverseId = 10779792441, Script = "https://raw.githubusercontent.com/rskyxcheat049-png/vexity.wtf/refs/heads/main/Find_the_anomaly.txt.protected.lua.txt", Names = { "find the anomaly" } },
 }
 
 local placeId = game.PlaceId
