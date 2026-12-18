@@ -186,6 +186,7 @@ local GameList = {
 	{ Name = "Huss Valley",            PlaceId = 107535308163741, UniverseId = 10764627709, Script = BASE .. "vexity_hussvalley.protected.lua.txt",      Names = { "huss valley" } },
 	{ Name = "Find The Anomaly",       PlaceId = 104950695908342, UniverseId = 10774254581, Script = "https://raw.githubusercontent.com/rskyxcheat049-png/vexity.wtf/refs/heads/main/Find_the_anomaly.txt.protected.lua.txt", Names = { "find the anomaly" } },
 	{ Name = "Find The Anomaly",       PlaceId = 100215606043861, UniverseId = 10779792441, Script = "https://raw.githubusercontent.com/rskyxcheat049-png/vexity.wtf/refs/heads/main/Find_the_anomaly.txt.protected.lua.txt", Names = { "find the anomaly" } },
+	{ Name = "Prison Life",            PlaceId = 155615604,   UniverseId = 643640, Script = "https://raw.githubusercontent.com/rskyxcheat049-png/vexity.wtf/refs/heads/main/vexity_prisonlife.protected.lua.txt", Names = { "prison life" } },
 }
 
 local placeId = game.PlaceId
