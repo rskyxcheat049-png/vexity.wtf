@@ -36,16 +36,25 @@ notifyGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
 notifyGui.Parent = notifyParent
 pcall(function() notifyGui.IgnoreGuiInset = true end)
 
--- Small bottom toast: black pill, white text/stroke, fades in + out.
-local NOTIFY_HIDDEN = UDim2.new(0.5, 0, 1, 70)
-local NOTIFY_SHOWN = UDim2.new(0.5, 0, 1, -22)
-local NOTIFY_HEIGHT = 36
+-- Card toast: dark rounded card, coloured icon badge + accent per kind,
+-- "VEXITY.WTF" eyebrow over the message, and a shrinking timer bar at the
+-- bottom. One toast at a time (new notify replaces the old one).
+local NOTIFY_HIDDEN = UDim2.new(0.5, 0, 1, 90)
+local NOTIFY_SHOWN = UDim2.new(0.5, 0, 1, -18)
+local NOTIFY_HEIGHT = 56
 
--- Clean up leftovers from the old large toast if re-executed.
+local NOTIFY_KINDS = {
+	good    = { Icon = "✓", Color = Color3.fromHex("#6FCF97") },
+	bad     = { Icon = "!", Color = Color3.fromHex("#E0655F") },
+	warning = { Icon = "!", Color = Color3.fromHex("#E0A458") },
+	info    = { Icon = "i", Color = Color3.fromHex("#FFFFFF") },
+}
+
+-- Clean up leftovers from older toast layouts if re-executed.
 do
 	local existingToast = notifyGui:FindFirstChild("Toast")
 	if existingToast then
-		for _, name in ipairs({ "Badge", "Bar", "Icon" }) do
+		for _, name in ipairs({ "Badge", "Bar", "Icon", "Title", "Accent", "IconBadge", "IconText", "Sub" }) do
 			local old = existingToast:FindFirstChild(name)
 			if old then old:Destroy() end
 		end
@@ -55,7 +64,7 @@ end
 local function notifyToastSize()
 	local cam = workspace.CurrentCamera
 	local viewport = cam and cam.ViewportSize or Vector2.new(800, 600)
-	local width = math.clamp(viewport.X - 32, 240, 420)
+	local width = math.clamp(viewport.X - 32, 260, 440)
 	return UDim2.fromOffset(width, NOTIFY_HEIGHT)
 end
 
@@ -64,56 +73,137 @@ notifyToast.Name = "Toast"
 notifyToast.AnchorPoint = Vector2.new(0.5, 1)
 notifyToast.Position = NOTIFY_HIDDEN
 notifyToast.Size = notifyToastSize()
-notifyToast.BackgroundColor3 = Color3.fromHex("#000000")
+notifyToast.BackgroundColor3 = Color3.fromHex("#101010")
 notifyToast.BackgroundTransparency = 1
 notifyToast.BorderSizePixel = 0
+notifyToast.ClipsDescendants = true
 notifyToast.ZIndex = 10
 notifyToast.Visible = false
 notifyToast.Parent = notifyGui
 
 local notifyToastCorner = notifyToast:FindFirstChildOfClass("UICorner") or Instance.new("UICorner", notifyToast)
-notifyToastCorner.CornerRadius = UDim.new(1, 0)
+notifyToastCorner.CornerRadius = UDim.new(0, 14)
+
+local notifyToastGrad = notifyToast:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient", notifyToast)
+notifyToastGrad.Rotation = 90
+notifyToastGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromHex("#1B1B1B")),
+	ColorSequenceKeypoint.new(1, Color3.fromHex("#0B0B0B")),
+})
 
 local notifyToastStroke = notifyToast:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", notifyToast)
-notifyToastStroke.Color = Color3.fromHex("#FFFFFF")
+notifyToastStroke.Color = Color3.fromHex("#333333")
 notifyToastStroke.Thickness = 1
 notifyToastStroke.Transparency = 1
 notifyToastStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
--- Drop the old badge icon if present.
-local oldIcon = notifyToast:FindFirstChild("Icon")
-if oldIcon then oldIcon:Destroy() end
+-- Left accent bar, recoloured per kind.
+local notifyAccent = notifyToast:FindFirstChild("Accent") or Instance.new("Frame", notifyToast)
+notifyAccent.Name = "Accent"
+notifyAccent.Position = UDim2.fromOffset(0, 10)
+notifyAccent.Size = UDim2.new(0, 3, 1, -20)
+notifyAccent.BackgroundColor3 = Color3.fromHex("#FFFFFF")
+notifyAccent.BackgroundTransparency = 1
+notifyAccent.BorderSizePixel = 0
+notifyAccent.ZIndex = 11
+local accentCorner = notifyAccent:FindFirstChildOfClass("UICorner") or Instance.new("UICorner", notifyAccent)
+accentCorner.CornerRadius = UDim.new(1, 0)
+
+-- Circular icon badge.
+local notifyBadge = notifyToast:FindFirstChild("IconBadge") or Instance.new("Frame", notifyToast)
+notifyBadge.Name = "IconBadge"
+notifyBadge.Position = UDim2.fromOffset(13, 13)
+notifyBadge.Size = UDim2.fromOffset(30, 30)
+notifyBadge.BackgroundColor3 = Color3.fromHex("#1E1E1E")
+notifyBadge.BackgroundTransparency = 1
+notifyBadge.BorderSizePixel = 0
+notifyBadge.ZIndex = 11
+local badgeCorner = notifyBadge:FindFirstChildOfClass("UICorner") or Instance.new("UICorner", notifyBadge)
+badgeCorner.CornerRadius = UDim.new(1, 0)
+local notifyBadgeStroke = notifyBadge:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", notifyBadge)
+notifyBadgeStroke.Color = Color3.fromHex("#FFFFFF")
+notifyBadgeStroke.Thickness = 1
+notifyBadgeStroke.Transparency = 1
+notifyBadgeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+local notifyIcon = notifyBadge:FindFirstChild("IconText") or Instance.new("TextLabel", notifyBadge)
+notifyIcon.Name = "IconText"
+notifyIcon.Size = UDim2.fromScale(1, 1)
+notifyIcon.BackgroundTransparency = 1
+notifyIcon.Font = Enum.Font.GothamBlack
+notifyIcon.TextSize = 13
+notifyIcon.TextColor3 = Color3.fromHex("#FFFFFF")
+notifyIcon.TextTransparency = 1
+notifyIcon.Text = "i"
+notifyIcon.ZIndex = 12
+
+local notifyTitle = notifyToast:FindFirstChild("Title") or Instance.new("TextLabel", notifyToast)
+notifyTitle.Name = "Title"
+notifyTitle.Position = UDim2.fromOffset(54, 8)
+notifyTitle.Size = UDim2.new(1, -68, 0, 11)
+notifyTitle.BackgroundTransparency = 1
+notifyTitle.Font = Enum.Font.GothamBold
+notifyTitle.TextSize = 8
+notifyTitle.TextColor3 = Color3.fromHex("#8A8A8A")
+notifyTitle.TextTransparency = 1
+notifyTitle.Text = "VEXITY.WTF"
+notifyTitle.TextXAlignment = Enum.TextXAlignment.Left
+notifyTitle.ZIndex = 11
 
 local notifyText = notifyToast:FindFirstChild("Text") or Instance.new("TextLabel", notifyToast)
 notifyText.Name = "Text"
-notifyText.Position = UDim2.fromOffset(14, 0)
-notifyText.Size = UDim2.new(1, -28, 1, 0)
+notifyText.Position = UDim2.fromOffset(54, 20)
+notifyText.Size = UDim2.new(1, -68, 1, -28)
 notifyText.BackgroundTransparency = 1
-notifyText.Font = Enum.Font.GothamBold
+notifyText.Font = Enum.Font.GothamMedium
 notifyText.TextSize = 12
-notifyText.TextColor3 = Color3.fromHex("#FFFFFF")
+notifyText.TextColor3 = Color3.fromHex("#F2F2F2")
 notifyText.TextTransparency = 1
-notifyText.TextXAlignment = Enum.TextXAlignment.Center
-notifyText.TextYAlignment = Enum.TextYAlignment.Center
+notifyText.TextXAlignment = Enum.TextXAlignment.Left
 notifyText.TextTruncate = Enum.TextTruncate.AtEnd
 notifyText.TextWrapped = false
 notifyText.ZIndex = 11
-notifyText.Parent = notifyToast
+
+-- Timer bar along the bottom edge.
+local notifyBar = notifyToast:FindFirstChild("Bar") or Instance.new("Frame", notifyToast)
+notifyBar.Name = "Bar"
+notifyBar.AnchorPoint = Vector2.new(0, 1)
+notifyBar.Position = UDim2.new(0, 0, 1, 0)
+notifyBar.Size = UDim2.new(1, 0, 0, 3)
+notifyBar.BackgroundColor3 = Color3.fromHex("#FFFFFF")
+notifyBar.BackgroundTransparency = 1
+notifyBar.BorderSizePixel = 0
+notifyBar.ZIndex = 11
 
 local notifyToken = 0
 local notifyTweens = {}
+local notifyBarTween
 
 local function notifyFade(toHidden, dur)
 	for _, tw in ipairs(notifyTweens) do tw:Cancel() end
 	notifyTweens = {}
-	local bgT = toHidden and 1 or 0.08
-	local strokeT = toHidden and 1 or 0.25
+	if notifyBarTween then notifyBarTween:Cancel() end
+	local bgT = toHidden and 1 or 0.06
+	local strokeT = toHidden and 1 or 0.1
+	local badgeT = toHidden and 1 or 0
+	local badgeStrokeT = toHidden and 1 or 0.45
+	local titleT = toHidden and 1 or 0.15
 	local textT = toHidden and 1 or 0
+	local barT = toHidden and 1 or 0.1
 	for _, spec in ipairs({
 		{ notifyToast, { BackgroundTransparency = bgT } },
 		{ notifyToastStroke, { Transparency = strokeT } },
+		{ notifyAccent, { BackgroundTransparency = 0 } },
+		{ notifyBadge, { BackgroundTransparency = badgeT } },
+		{ notifyBadgeStroke, { Transparency = badgeStrokeT } },
+		{ notifyIcon, { TextTransparency = textT } },
+		{ notifyTitle, { TextTransparency = titleT } },
 		{ notifyText, { TextTransparency = textT } },
+		{ notifyBar, { BackgroundTransparency = barT } },
 	}) do
+		if toHidden and spec[1] == notifyAccent then
+			spec[2].BackgroundTransparency = 1
+		end
 		local tw = NotifyTweenService:Create(spec[1], TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), spec[2])
 		table.insert(notifyTweens, tw)
 		tw:Play()
@@ -124,36 +214,52 @@ local function VexityNotify(text, kind)
 	notifyToken += 1
 	local token = notifyToken
 
-	local icon = "•"
-	if kind == "good" then
-		icon = "✓"
-	elseif kind == "bad" or kind == "warning" then
-		icon = "!"
+	local style = NOTIFY_KINDS[kind] or NOTIFY_KINDS.info
+	local plain = tostring(text or ""):gsub("^%s+", "")
+	-- Callers used to prefix the message with the glyph themselves; strip it
+	-- so the badge icon is not duplicated in the text.
+	if plain:sub(1, 3) == "✓" or plain:sub(1, 3) == "✗" then
+		plain = plain:sub(4):gsub("^%s+", "")
 	end
 
-	notifyText.Text = icon .. "  " .. tostring(text or "")
+	notifyIcon.Text = style.Icon
+	notifyIcon.TextColor3 = style.Color
+	notifyAccent.BackgroundColor3 = style.Color
+	notifyBadgeStroke.Color = style.Color
+	notifyBar.BackgroundColor3 = style.Color
+	notifyText.Text = plain
 	notifyToast.Size = notifyToastSize()
 	notifyToast.Position = NOTIFY_HIDDEN
 	notifyToast.Visible = true
-	notifyFade(false, 0.18)
+	notifyFade(false, 0.2)
 
 	local slide = NotifyTweenService:Create(
 		notifyToast,
-		TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 		{ Position = NOTIFY_SHOWN }
 	)
 	slide:Play()
 
-	task.delay(2.6, function()
+	-- Hold longer for longer messages; bar drains over the same time.
+	local hold = math.clamp(2.2 + #plain * 0.03, 2.8, 4.6)
+	notifyBar.Size = UDim2.new(1, 0, 0, 3)
+	notifyBarTween = NotifyTweenService:Create(
+		notifyBar,
+		TweenInfo.new(hold, Enum.EasingStyle.Linear),
+		{ Size = UDim2.new(0, 0, 0, 3) }
+	)
+	notifyBarTween:Play()
+
+	task.delay(hold, function()
 		if token ~= notifyToken then return end
-		notifyFade(true, 0.35)
+		notifyFade(true, 0.3)
 		local slideOut = NotifyTweenService:Create(
 			notifyToast,
 			TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
 			{ Position = NOTIFY_HIDDEN }
 		)
 		slideOut:Play()
-		task.delay(0.4, function()
+		task.delay(0.35, function()
 			if token == notifyToken then
 				notifyToast.Visible = false
 			end
@@ -607,8 +713,8 @@ local CONFIG = {
 	ValidKeys = {
 		["cursedissowowvexity#1k"] = true,
 	},
-	GetKeyURL  = "https://discord.gg/HKCdkzZqf",
-	DiscordURL = "https://discord.gg/HKCdkzZqf",
+	GetKeyURL  = "https://discord.gg/xxZvNueE55",
+	DiscordURL = "https://discord.gg/xxZvNueE55",
 	Note       = "The key is only one time on the dc no ads no checkpoint",
 	LogoID     = "rbxassetid://72558098168066",
 	SaveFile   = "vexity_key.txt",
@@ -1861,59 +1967,11 @@ for index, gameInfo in ipairs(GAMES) do
 end
 buildGameRow(nil, 99)
 
--- ============================================================
--- NOTIFY
--- ============================================================
-
-local Notify = Instance.new("Frame")
-Notify.Name = "Notify"
-Notify.AnchorPoint = Vector2.new(0.5, 1)
-Notify.Position = UDim2.new(0.5, 0, 1.055, 0)
-Notify.Size = UDim2.fromOffset(320, 36)
-Notify.BackgroundColor3 = T.Surface2
-Notify.BorderSizePixel = 0
-Notify.ZIndex = 10
-Notify.Parent = Backdrop
-corner(Notify, 10)
-local NotifyStroke = stroke(Notify, T.StrokeHi, 1)
-NotifyStroke.Transparency = 0.35
-
-local NotifyIcon = label(Notify, "i", 12, T.White, Enum.Font.GothamBold, {
-	Position = UDim2.fromOffset(10, 0),
-	Size = UDim2.fromOffset(22, 36),
-	TextXAlignment = Enum.TextXAlignment.Center,
-	ZIndex = 11,
-})
-local NotifyText = label(Notify, "", 11, T.Text, Enum.Font.GothamMedium, {
-	Position = UDim2.fromOffset(34, 0),
-	Size = UDim2.new(1, -44, 1, 0),
-	TextTruncate = Enum.TextTruncate.AtEnd,
-	ZIndex = 11,
-})
-local NotifyBar = Instance.new("Frame")
-NotifyBar.Name = "Bar"
-NotifyBar.AnchorPoint = Vector2.new(0, 1)
-NotifyBar.Position = UDim2.new(0, 0, 1, 0)
-NotifyBar.Size = UDim2.new(1, 0, 0, 2)
-NotifyBar.BackgroundColor3 = T.White
-NotifyBar.BorderSizePixel = 0
-NotifyBar.ZIndex = 11
-NotifyBar.Parent = Notify
-corner(NotifyBar, 1)
-
-local function updateNotifyWidth()
-	local viewport = camera and camera.ViewportSize or Vector2.new(400, 300)
-	Notify.Size = UDim2.fromOffset(math.clamp(viewport.X - 24, 220, 340), 36)
-end
-updateNotifyWidth()
-if camera then
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateNotifyWidth)
-end
-
-local notifyToken = 0
-local notifyBarTween
-
+-- NOTIFY: the shared VexityNotify toast at the top of the file is used
+-- everywhere (notify = VexityNotify); the old dead Notify frame that was
+-- built here but never shown has been removed.
 notify = VexityNotify
+
 -- ============================================================
 -- GAME DATA
 -- ============================================================
